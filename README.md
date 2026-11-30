@@ -26,11 +26,8 @@ export class Bot extends Cloudflare.Worker<Bot>()(
   { main: import.meta.url },
   Effect.gen(function* () {
     const conduit = yield* Twitch.EventSub.Conduit("BotConduit");
-    const subscriptions = yield* Twitch.EventSub.manage(conduit, [
-      "channel.follow",
-      "stream.online",
-    ]);
-    yield* Twitch.EventSub.consume(
+    const subscriptions = yield* Twitch.EventSub.manage(conduit);
+    const eventsub = yield* Twitch.EventSub.consume(
       conduit,
       ["channel.follow", "stream.online"],
       (event) => {
@@ -59,12 +56,12 @@ export class Bot extends Cloudflare.Worker<Bot>()(
 
 Add `Twitch.providers()` to your stack's providers, set `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`, and deploy. Deploying creates the conduit and points it at the Worker; the Worker verifies each delivery and calls your handler with a typed event. A fuller bot is in [`example/`](./example).
 
-`manage(conduit, types)` is the subscription-side handle: it reads `TwitchApp` and binds the conduit id during init, then performs every Helix call at runtime. The `types` list only determines `subscriptions.scopes` for consent; it does not restrict `subscribe`. `consume` is the ingress side: it owns the shard, route, secret and handler. Subscriptions belong to the conduit, so they do not depend on a consumer or on where deliveries go.
+`manage(conduit)` is the subscription-side handle: it reads `TwitchApp` and binds the conduit id during init, then performs every Helix call at runtime. Consent scopes stay on the ingress side: `eventsub.scopes` is `scopesFor` the types passed to `consume`. `consume` is the ingress side: it owns the shard, route, secret and handler. Subscriptions belong to the conduit, so they do not depend on a consumer or on where deliveries go.
 
 ### Notes
 
 - Conduits are kept when the resource is destroyed, because deleting a conduit drops every subscription on it. A Twitch app can own at most five conduits; to manage one that already exists, use `Conduit("BotConduit", { adopt: { conduitId } })`.
-- The user a condition names must have granted the topic's scopes. `subscriptions.scopes` lists every scope the managed topics need, and `Twitch.authorizeUrl({ clientId, redirectUri, scopes: subscriptions.scopes, state })` builds the Twitch consent link for them.
+- The user a condition names must have granted the topic's scopes. `eventsub.scopes` lists every scope the consumed topics need, and `Twitch.authorizeUrl({ clientId, redirectUri, scopes: eventsub.scopes, state })` builds the Twitch consent link for them.
 - `subscribe` succeeds with `created: false` if the subscription already exists. `unsubscribe` succeeds for ids Twitch doesn't know.
 - Revocations are logged and acknowledged. A failing handler returns 500 so Twitch retries the delivery.
 

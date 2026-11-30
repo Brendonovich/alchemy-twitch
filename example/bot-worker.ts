@@ -19,11 +19,8 @@ export class Bot extends Cloudflare.Worker<Bot>()(
     const clientId = yield* Config.String("TWITCH_CLIENT_ID");
 
     const conduit = yield* Twitch.EventSub.Conduit("BotConduit");
-    const subscriptions = yield* Twitch.EventSub.manage(conduit, [
-      "channel.chat.message",
-      "channel.follow",
-    ]);
-    yield* Twitch.EventSub.consume(
+    const subscriptions = yield* Twitch.EventSub.manage(conduit);
+    const eventsub = yield* Twitch.EventSub.consume(
       conduit,
       ["channel.chat.message", "channel.follow"],
       (event) => {
@@ -49,7 +46,7 @@ export class Bot extends Cloudflare.Worker<Bot>()(
             Twitch.authorizeUrl({
               clientId,
               redirectUri: `${url.origin}/oauth/callback`,
-              scopes: subscriptions.scopes,
+              scopes: eventsub.scopes,
               state: crypto.randomUUID(),
             }),
           );
