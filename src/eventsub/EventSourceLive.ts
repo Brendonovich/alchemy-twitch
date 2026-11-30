@@ -1,4 +1,4 @@
-import { AlchemyContext } from "alchemy/AlchemyContext";
+import { defaultProviderMode } from "alchemy/ProviderMode";
 import type {} from "alchemy/Phase";
 import * as Namespace from "alchemy/Namespace";
 import * as Output from "alchemy/Output";
@@ -7,7 +7,6 @@ import { Random } from "alchemy/Random";
 import { WebhookHost } from "alchemy/WebhookHost";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import { FetchHttpClient } from "effect/http";
 
 import { credentialsConfig, make as makeTwitchApp, type TwitchAppService } from "../app.ts";
@@ -126,10 +125,9 @@ export const EventSubSourceLive = Layer.effect(
           yield* Namespace.push(
             host.LogicalId,
             Effect.gen(function* () {
-              const context = yield* Effect.serviceOption(AlchemyContext);
-              if (Option.isSome(context) && context.value.dev) {
+              if ((yield* defaultProviderMode) === "local") {
                 yield* Effect.logWarning(
-                  `Twitch.EventSub.consume: no conduit shard for ${path} under alchemy dev; Twitch only delivers to public HTTPS URLs, so deploy to receive events.`,
+                  `Twitch.EventSub.consume: no conduit shard for ${path} under a local provider; Twitch only delivers to public HTTPS URLs, so use remote resources to receive events.`,
                 );
                 return;
               }

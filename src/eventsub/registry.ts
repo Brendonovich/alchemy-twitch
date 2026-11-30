@@ -9,6 +9,9 @@ export type { SubscriptionDefinition };
 export { subscriptions };
 
 export type SubscriptionType = keyof typeof subscriptions;
+
+/** Every subscription type in the registry, as a typed list. */
+export const subscriptionTypes = Object.keys(subscriptions) as ReadonlyArray<SubscriptionType>;
 export type SubscriptionDefinitionFor<K extends SubscriptionType> = (typeof subscriptions)[K];
 export type ConditionOf<K extends SubscriptionType> = Schema.Schema.Type<
   SubscriptionDefinitionFor<K>["condition"]
