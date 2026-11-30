@@ -10,7 +10,6 @@ import {
   type SubscriptionType,
 } from "./EventSource.ts";
 import { makeConsumer } from "./EventSourceLive.ts";
-import { subscriptions } from "./registry.ts";
 
 /**
  * The conduit-level subscription manager: create and delete app-token
@@ -22,6 +21,7 @@ import { subscriptions } from "./registry.ts";
  */
 export const manage = (
   conduit: Pick<Conduit, "LogicalId" | "conduitId">,
+  types: ReadonlyArray<SubscriptionType> = [],
 ): Effect.Effect<EventSubConsumer<SubscriptionType>, never, TwitchApp> =>
   Effect.gen(function* () {
     const app = yield* TwitchApp;
@@ -33,7 +33,7 @@ export const manage = (
       app,
       conduit: conduit.LogicalId,
       path: eventSubPath(conduit),
-      types: Object.keys(subscriptions) as ReadonlyArray<SubscriptionType>,
+      types,
       conduitId,
     });
   });

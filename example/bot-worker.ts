@@ -19,7 +19,10 @@ export class Bot extends Cloudflare.Worker<Bot>()(
     const clientId = yield* Config.String("TWITCH_CLIENT_ID");
 
     const conduit = yield* Twitch.EventSub.Conduit("BotConduit");
-    const subscriptions = yield* Twitch.EventSub.manage(conduit);
+    const subscriptions = yield* Twitch.EventSub.manage(conduit, [
+      "channel.chat.message",
+      "channel.follow",
+    ]);
     yield* Twitch.EventSub.consume(
       conduit,
       ["channel.chat.message", "channel.follow"],
