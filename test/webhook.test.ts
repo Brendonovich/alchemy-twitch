@@ -147,7 +147,7 @@ describe("EventSub webhook envelopes", () => {
 
   it.effect("decodes Twitch webhook and conduit bodies whose metadata is in headers", () =>
     Effect.gen(function* () {
-      const webhookBody = (type: string, payload: object) =>
+      const webhookBody = (payload: object) =>
         JSON.stringify({ subscription, ...payload });
       const signedWebhook = (type: string, payload: string) =>
         Effect.map(computeSignature({ secret, messageId, timestamp, body: payload }), (signature) => ({
@@ -158,7 +158,7 @@ describe("EventSub webhook envelopes", () => {
         }));
 
       const notification = yield* decodeWebhook(
-        yield* signedWebhook("notification", webhookBody("notification", { event: { a: 1 } })),
+        yield* signedWebhook("notification", webhookBody({ event: { a: 1 } })),
       );
       expect(notification).toMatchObject({
         _tag: "notification",
@@ -169,12 +169,12 @@ describe("EventSub webhook envelopes", () => {
       });
 
       const verification = yield* decodeWebhook(
-        yield* signedWebhook("webhook_callback_verification", webhookBody("verification", { challenge: "c" })),
+        yield* signedWebhook("webhook_callback_verification", webhookBody({ challenge: "c" })),
       );
       expect(verification).toMatchObject({ _tag: "verification", challenge: "c" });
 
       const revocation = yield* decodeWebhook(
-        yield* signedWebhook("revocation", webhookBody("revocation", {})),
+        yield* signedWebhook("revocation", webhookBody({})),
       );
       expect(revocation).toMatchObject({ _tag: "revocation", subscription: { id: "sub-1" } });
     }),
