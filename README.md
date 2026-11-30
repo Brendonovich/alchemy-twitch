@@ -3,6 +3,7 @@
 Twitch EventSub resources for [Alchemy](https://alchemy.run) v2, written with [Effect](https://effect.website) v4.
 
 - `Twitch.EventSub.Conduit`: an EventSub conduit owned by your Twitch app.
+- `Twitch.EventSub.manage`: creates and deletes the conduit's app-token subscriptions.
 - `Twitch.EventSub.consume`: points the conduit at a Cloudflare Worker, verifies Twitch's signed webhook deliveries and hands you typed, decoded notifications.
 - `Twitch.providers()`: the Alchemy providers for these resources.
 
@@ -25,7 +26,8 @@ export class Bot extends Cloudflare.Worker<Bot>()(
   { main: import.meta.url },
   Effect.gen(function* () {
     const conduit = yield* Twitch.EventSub.Conduit("BotConduit");
-    const eventsub = yield* Twitch.EventSub.consume(
+    const subscriptions = yield* Twitch.EventSub.manage(conduit);
+    yield* Twitch.EventSub.consume(
       conduit,
       ["channel.follow", "stream.online"],
       (event) => {
@@ -41,20 +43,25 @@ export class Bot extends Cloudflare.Worker<Bot>()(
     return {
       // Subscribe a channel at runtime, e.g. from an OAuth callback.
       fetch: Effect.all([
-        eventsub.subscribe("channel.follow", { broadcaster_user_id: "123", moderator_user_id: "456" }),
-        eventsub.subscribe("stream.online", { broadcaster_user_id: "123" }),
+        subscriptions.subscribe("channel.follow", { broadcaster_user_id: "123", moderator_user_id: "456" }),
+        subscriptions.subscribe("stream.online", { broadcaster_user_id: "123" }),
       ]).pipe(Effect.as(HttpServerResponse.text("subscribed")), Effect.orDie),
     };
-  }).pipe(Effect.provide(Twitch.EventSub.EventSubSourceLive)),
+  }).pipe(
+    Effect.provide(Twitch.EventSub.EventSubSourceLive),
+    Effect.provide(Twitch.twitchAppLayerConfigFetch),
+  ),
 ) {}
 ```
 
 Add `Twitch.providers()` to your stack's providers, set `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`, and deploy. Deploying creates the conduit and points it at the Worker; the Worker verifies each delivery and calls your handler with a typed event. A fuller bot is in [`example/`](./example).
 
+`manage(conduit)` is the subscription-side handle: it reads `TwitchApp` and binds the conduit id during init, then performs every Helix call at runtime. `consume` is the ingress side: it owns the shard, route, secret and handler. Subscriptions belong to the conduit, so they do not depend on a consumer or on where deliveries go.
+
 ### Notes
 
 - Conduits are kept when the resource is destroyed, because deleting a conduit drops every subscription on it. A Twitch app can own at most five conduits; to manage one that already exists, use `Conduit("BotConduit", { adopt: { conduitId } })`.
-- The user a condition names must have granted the topic's scopes. `eventsub.scopes` lists every scope the consumed topics need, and `Twitch.authorizeUrl({ clientId, redirectUri, scopes: eventsub.scopes, state })` builds the Twitch consent link for them.
+- The user a condition names must have granted the topic's scopes. `subscriptions.scopes` lists every scope the managed topics need, and `Twitch.authorizeUrl({ clientId, redirectUri, scopes: subscriptions.scopes, state })` builds the Twitch consent link for them.
 - `subscribe` succeeds with `created: false` if the subscription already exists. `unsubscribe` succeeds for ids Twitch doesn't know.
 - Revocations are logged and acknowledged. A failing handler returns 500 so Twitch retries the delivery.
 

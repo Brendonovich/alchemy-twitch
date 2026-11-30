@@ -1,5 +1,6 @@
 export * from "./Conduit.ts";
 export * from "./ConduitShard.ts";
+export * from "./ConduitSubscriptions.ts";
 export * from "./EventSource.ts";
 export * from "./EventSourceLive.ts";
 export type { CreatedSubscription } from "./helix.ts";

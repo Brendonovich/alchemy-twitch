@@ -19,7 +19,8 @@ export class Bot extends Cloudflare.Worker<Bot>()(
     const clientId = yield* Config.String("TWITCH_CLIENT_ID");
 
     const conduit = yield* Twitch.EventSub.Conduit("BotConduit");
-    const eventsub = yield* Twitch.EventSub.consume(
+    const subscriptions = yield* Twitch.EventSub.manage(conduit);
+    yield* Twitch.EventSub.consume(
       conduit,
       ["channel.chat.message", "channel.follow"],
       (event) => {
@@ -45,7 +46,7 @@ export class Bot extends Cloudflare.Worker<Bot>()(
             Twitch.authorizeUrl({
               clientId,
               redirectUri: `${url.origin}/oauth/callback`,
-              scopes: eventsub.scopes,
+              scopes: subscriptions.scopes,
               state: crypto.randomUUID(),
             }),
           );
@@ -59,11 +60,11 @@ export class Bot extends Cloudflare.Worker<Bot>()(
           if (broadcasterId === null) {
             return HttpServerResponse.text("missing broadcaster_id", { status: 400 });
           }
-          const chat = yield* eventsub.subscribe("channel.chat.message", {
+          const chat = yield* subscriptions.subscribe("channel.chat.message", {
             broadcaster_user_id: broadcasterId,
             user_id: botUserId,
           });
-          const follows = yield* eventsub.subscribe("channel.follow", {
+          const follows = yield* subscriptions.subscribe("channel.follow", {
             broadcaster_user_id: broadcasterId,
             moderator_user_id: botUserId,
           });
@@ -73,7 +74,7 @@ export class Bot extends Cloudflare.Worker<Bot>()(
         if (url.pathname === "/unsubscribe" && request.method === "POST") {
           const id = url.searchParams.get("id");
           if (id === null) return HttpServerResponse.text("missing id", { status: 400 });
-          yield* eventsub.unsubscribe(id);
+          yield* subscriptions.unsubscribe(id);
           return HttpServerResponse.empty({ status: 204 });
         }
 
@@ -87,7 +88,10 @@ export class Bot extends Cloudflare.Worker<Bot>()(
         }),
       ),
     };
-  }).pipe(Effect.provide(Twitch.EventSub.EventSubSourceLive)),
+  }).pipe(
+    Effect.provide(Twitch.EventSub.EventSubSourceLive),
+    Effect.provide(Twitch.twitchAppLayerConfigFetch),
+  ),
 ) {}
 
 export default Bot;
