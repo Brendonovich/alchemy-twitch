@@ -9,6 +9,7 @@ export {
   decodeEvent,
   isSubscriptionType,
   scopesFor,
+  subscriptionTypes,
   subscriptions,
   UnknownSubscriptionType,
 } from "./registry.ts";
